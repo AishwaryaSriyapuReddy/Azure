@@ -1,0 +1,211 @@
+Syntax:
+
+from pyspark.sql.types import *
+from pyspark.sql.functions import *
+from pyspark.sql.window import Window
+
+-->SELECT
+df.select("Item_Identifier","Item_Weight","Item_Fat_Content").display()
+
+from pyspark.sql.functions import col
+df.select(col('Item_Identifier'),col('Item_Weight'),col('Item_Fat_Content')).display()
+
+--> ALIAS
+df.select(col("Item_Identifier").alias('Item_ID')).display()
+
+
+--> FILTER / WHERE
+df.filter(col("Item_Fat_Content")=='Regular').display()
+df.filter((col("Item_Type")=="Soft Drinks") & (col("Item_Weight")<10)).display()
+
+df.filter((col('Outlet_Size').isNull()) & (col('Outlet_Location_Type').isin('Tier 1','Tier 2'))).display()
+     
+-->withColumnRenamed
+
+df.withColumnRenamed('Item_Weight','Item_Wt').display()
+     
+
+--> withColumn(col_name, value)
+
+df.withColumn('flag',lit("new")).display()
+df.withColumn('New Col',col("Item_Weight")*col("Item_MRP")).display()
+
+df.withColumn('Item_Fat_Content',regexp_replace(col('Item_Fat_Content'),"Regular","Reg"))\
+    .withColumn('Item_Fat_Content',regexp_replace(col('Item_Fat_Content'),"Low Fat","Lf")).display()
+
+
+--> lit()
+if you give constant value to a column  - use lit()
+
+--> regex_replace()
+to replace column values - use regex_replcae()
+
+
+--> TypeCasting
+
+df=df.withColumn('Item_Weight', col('Item_Weight').cast(StringType())) 
+
+--> Sort / Order By
+
+df.sort(col('Item_Weight').desc()).display()
+
+df.sort(col('Item_Visibility').asc()).display()
+
+df.sort(['Item_Weight','Item_Visibility'],ascending = [0,0]).display()
+
+df.sort(['Item_weight','Item_Visibility'], ascending = [0,1]).display()
+     
+
+--> LIMIT
+
+df.limit(10).display() 
+
+first5 = df.orderBy(col("Item_Outlet_Sales").asc()).limit(5)
+last5  = df.orderBy(col("Item_Outlet_Sales").desc()).limit(5)
+
+first5.union(last5).display()
+
+
+--> DROP
+df.drop('Item_Visibility').display()
+
+df.drop('Item_Visibility','Item_Type').display()
+
+--> DROP_DUPLICATES()
+
+
+df.dropDuplicates().display()  --> rows
+df.drop_duplicates(subset=['Item_Type']).display()   
+df.drop_duplicates(subset=['Item_Type','Item_Visibility']).display()   
+
+-->DISTINCT
+df.distinct().display()
+
+
+--> Union
+df1.union(df2).display()
+
+--> UnionByName
+
+df1.unionByName(df2).display()
+
+-->  String Functions
+
+df.select(initcap('item_type')).display();
+
+df.select(lower('item_type')).display();
+
+df.select(upper('item_type').alias('upper_item_name')).display();
+
+
+--> Date Functions
+
+df.withColumn('curr_date',current_date()).display()
+
+df.withColumn('week_after',date_add('curr_date',7)).display()
+df = df.withColumn('week_before',date_add('curr_date',-7))
+
+
+df.withColumn('week_before',date_sub('curr_date',7)).display()
+
+
+
+df.withColumn('datediff',datediff('week_after','curr_date')).display()
+
+df.withColumn('week_before',date_format('week_before','dd-MM-yyyy')).display()
+
+
+
+--> Handling Nulls
+df.dropna('all').display()
+
+df.dropna('any').display()
+
+df.dropna(subset=['Outlet_Size']).display()    
+
+
+df.fillna('NotAvailable').display()
+df.fillna('NotAvailable',subset=['Outlet_Size']).display()
+
+
+--> SPLIT() and indexing
+df.withColumn('Outlet_Type',split('Outlet_Type',' ')).display()
+
+df.withColumn('Outlet_Type',split('Outlet_Type',' ')[1]).display()
+
+--> Explode()
+
+df_exp.withColumn('Outlet_Type',explode('Outlet_Type')).display()
+
+
+--> array_contains()
+
+df_exp.withColumn('Type1_flag',array_contains('Outlet_Type','Type1')).display()
+
+--> GROUP_BY()
+df.groupBy('Item_Type').agg(sum('Item_MRP')).display()
+df.groupBy('Item_Type').agg(avg('Item_MRP')).display()
+df.groupBy('Item_Type','Outlet_Size').agg(sum('Item_MRP').alias('Total_MRP')).display()
+df.groupBy('Item_Type','Outlet_Size').agg(sum('Item_MRP'),avg('Item_MRP')).display()
+     
+--> Collect_list()
+
+df_book.groupBy('user').agg(collect_list('book')).display()
+
+
+--> Pivot()
+
+df.groupBy('Item_Type').pivot('Outlet_Size').agg(avg('Item_MRP')).display()
+
+
+--> when otherwise
+
+df=df.withColumn('veg_flag',when(col('Item_Type')=='Meat','Non-Veg').otherwise('Veg')).display()
+
+df=df.withColumn('veg_exp_flag',when(((col('veg_flag')=='Veg') & (col('Item_MRP')<100)),'Veg_Inexpensive')\
+                            .when((col('veg_flag')=='Veg') & (col('Item_MRP')>100),'Veg_Expensive')\
+                            .otherwise('Non_Veg'))
+
+
+--> Joins
+
+
+df1.join(df2, df1['dept_id']==df2['dept_id'],'inner').display()
+
+df1.join(df2,df1['dept_id']==df2['dept_id'],'left').display()
+
+df1.join(df2,df1['dept_id']==df2['dept_id'],'right').display()
+
+df1.join(df2,df1['dept_id']==df2['dept_id'],'anti').display()
+
+df1.join(df2,df1['dept_id']==df2['dept_id'],'full').display()
+     
+
+--> Window Functions
+from pyspark.sql.window import Window
+
+df.withColumn('rowCol',row_number().over(Window.orderBy('Item_Identifier'))).display()
+
+
+
+df.withColumn('rank',rank().over(Window.orderBy(col('Item_Identifier').desc()))).display()
+
+df.withColumn('denseRank',dense_rank().over(Window.orderBy(col('Item_Identifier').desc()))).display()
+
+
+
+
+df.withColumn('cumsum',sum('Item_MRP').over(Window.orderBy('Item_Type'))).display()
+df.withColumn('cumsum',sum('Item_MRP').over(Window.orderBy('Item_Type').rowsBetween(Window.unboundedPreceding,Window.currentRow))).display()
+df.withColumn('totalsum',sum('Item_MRP').over(Window.orderBy('Item_Type').rowsBetween(Window.unboundedPreceding,Window.unboundedFollowing))).display()
+
+
+--> user defined functions
+
+def my_func(x):
+    return x*x 
+
+
+my_udf = udf(my_func)
+
+df.withColumn('mynewcol',my_udf('Item_MRP')).display()
